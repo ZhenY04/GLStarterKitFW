@@ -49,7 +49,11 @@ dashboard/.venv/bin/python dashboard/app.py \
 dashboard/.venv/bin/python dashboard/smoke_test.py
 ```
 
-The test uses actual MQTT transport with synthetic data and checks the dashboard's HTTP state. Open the dashboard before running it to inspect the waiting view. For visual checks, publish each GPS coordinate separately against port 18884 using the smoke-test object ID. To verify the last-valid label, publish `{` to the location topic after the marker appears.
+The test uses actual MQTT transport with synthetic data and checks the dashboard's HTTP state. Open the dashboard before running it to inspect the waiting view. For visual checks, publish each GPS coordinate separately with `--broker 127.0.0.1 --port 18884 --object-id env-smoke-test`. To verify the last-valid label after the marker appears, run:
+
+```sh
+mosquitto_pub -h 127.0.0.1 -p 18884 -t smartcity/objects/env-smoke-test/location -m '{'
+```
 
 ## MQTT contract
 

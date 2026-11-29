@@ -11,7 +11,10 @@ import paho.mqtt.client as mqtt
 
 
 def parse_location(payload, object_id):
-    location = json.loads(payload)
+    def reject_constant(value):
+        raise ValueError(f"Invalid JSON constant {value}")
+
+    location = json.loads(payload, parse_constant=reject_constant)
     if not isinstance(location, dict) or location.get("id") != object_id:
         raise ValueError("Location must match the configured object ID")
     for field in ("name", "type"):
@@ -56,7 +59,7 @@ def create_app(broker, port, device_id, object_id, climate_source):
             if message.topic == location_topic:
                 try:
                     location = parse_location(message.payload, object_id)
-                except ValueError:
+                except (ValueError, RecursionError):
                     state["location_status"] = "invalid"
                 else:
                     state["location"] = {**location, "received_at": received_at}

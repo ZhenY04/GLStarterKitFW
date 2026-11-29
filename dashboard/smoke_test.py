@@ -56,6 +56,7 @@ def run(port):
         {"id": "other"}, {"name": "  "}, {"type": None},
         {"latitude": True}, {"latitude": 91}, {"longitude": -181},
         {"longitude": float("nan")}, {"longitude": float("inf")},
+        {"extra": float("nan")},
     ]
     for invalid_fields in invalid_updates:
         publish(topic, json.dumps({**first, **invalid_fields}))

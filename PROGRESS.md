@@ -9,9 +9,9 @@ Last updated: 2026-11-29. Full P0 acceptance remains pending hardware verificati
 - [x] Ubuntu installation reached the first-run desktop welcome screen (owner screenshot).
 - [x] Owner selected baseline-first reduced MVP (3–4-hour target); embedded warning is optional, not required.
 - [x] Ubuntu 24.04.4 LTS, Git, curl, Python and Codex CLI available.
-- [ ] Install remaining system packages and verify the Arm GNU toolchain and OpenOCD.
+- [x] Arm GNU toolchain, CMake, Ninja, OpenOCD and Mosquitto available through temporary, user-space installs.
 - [x] Existing `environmental-monitor` checkout tracks the owner fork and all four submodules are initialized at their pinned revisions.
-- [ ] Baseline firmware builds.
+- [x] Unchanged baseline firmware builds with the debug preset.
 - [ ] ST-LINK USB passthrough, flash and hardware sensor readings verified.
 - [ ] Board Ethernet and broker connection verified.
 - [x] Host-only MQTT and dashboard HTTP state smoke test passed with simulated location and climate.
@@ -25,7 +25,7 @@ Optional after P0 and delivery readiness: [ ] one owner-approved embedded extens
 The firmware application source is unchanged. The host application, smoke test and draft delivery materials were developed with Codex assistance. Host-side climate input in the smoke test is simulated.
 
 ## Next action
-Complete the privileged Ubuntu package installation and connect the board through VirtualBox ST-LINK USB passthrough. Identify and test the existing board firmware first. Build the baseline with the debug preset. If the installed firmware requires replacement, confirm the target with the owner before flashing. Start the subscriber before resetting the board and record actual climate and broker evidence. Keep P1 deferred until full P0 acceptance and owner approval.
+Connect the board through VirtualBox ST-LINK USB passthrough. Identify and test the existing board firmware first. If it requires replacement, confirm the target with the owner before flashing the verified debug ELF. Start the subscriber before resetting the board and record actual climate and broker evidence. Keep P1 deferred until full P0 acceptance and owner approval.
 
 ## Evidence log
 | Date/time | Stage | Command/test | Result | Evidence / next action |
@@ -36,12 +36,15 @@ Complete the privileged Ubuntu package installation and connect the board throug
 | 2026-11-29 | Scope | Baseline-first plan approved | PASS (planning only) | 3–4-hour target; P1 deferred |
 | 2026-11-29 | Environment | Ubuntu/tool versions, Git status and recursive submodule status | PASS (partial setup) | Ubuntu 24.04.4 LTS, Git 2.43.0, Python 3.12.3, Codex CLI 0.172.0; clean starting branch at `ba3e981`; four pinned submodules present |
 | 2026-11-29 | Installation | System tool discovery, `sudo -n true`, Python venv | BLOCKED | CMake, Ninja, Arm toolchain, OpenOCD and Mosquitto missing at initial check; sudo requires an owner password; ensurepip unavailable |
-| 2026-11-29 | USB discovery | `lsusb` | FAIL (prerequisite) | Guest sees only root hubs and VirtualBox USB Tablet; no ST-LINK device |
-| 2026-11-29 | Broker endpoint | VM TCP connect to `test.mosquitto.org:1883` | PASS (VM only) | TCP connection established; board Ethernet and MQTT session still untested |
-| — | Baseline firmware build | cmake --preset debug; cmake --build --preset debug | NOT RUN | — |
+| 2026-11-29 | User-space tooling | CMake 3.31.10, Ninja 1.13.2, Arm GNU 13.2.Rel1 (GCC 13.2.1), OpenOCD 0.12.0 and Mosquitto 2.0.18 | PASS | Tools verified under `/tmp`; use a standard system install for persistence. Dashboard venv created in the ignored `dashboard/.venv/` directory. |
+| 2026-11-29 | USB discovery | `lsusb -d 0483:` and OpenOCD ST-LINK/STM32F4 probe | FAIL (prerequisite) | No STMicroelectronics USB device. OpenOCD loaded configs and reported `Error: open failed`. Owner asked to connect ST-LINK and attach it to the VM. |
+| 2026-11-29 | Broker endpoint | VM TCP connect and `mosquitto_sub -d` on `test.mosquitto.org:1883` | PASS (VM only) | Successful CONNACK and QoS 0 SUBACK; the diagnostic subscriber timed out waiting for data on the unused test topic. Board Ethernet and MQTT session still untested. |
+| 2026-11-29 | Baseline firmware build | `cmake --preset debug`; `cmake --build --preset debug`; `arm-none-eabi-readelf -h`; `arm-none-eabi-size` | PASS | Produced ELF, HEX, BIN and MAP under `build/debug/`. ARM ELF32 hard-float, text 168164 B, data 120 B, BSS 79624 B. Four unused-parameter warnings from fetched FreeRTOS+TCP and coreMQTT Agent sources. BIN SHA-256: `46dd607b771d6a095d8b9b2787fceb1531a5a7cca3e9db92a03831f0352d718d`. |
+| 2026-11-29 | Firmware tests | `ctest --test-dir build/debug --output-on-failure` | NOT RUN | CTest reported no configured tests. |
 | — | Hardware flash / sensors / network | — | NOT RUN | — |
 | 2026-11-29 | Host smoke test | `dashboard/smoke_test.py` against loopback aMQTT 0.12.2 | PASS (simulation) | Flask 3.1.3 and Paho MQTT 2.2.0 installed temporarily under `/tmp`. Verified initial waiting, malformed input, rejection of invalid coordinates/identity, last-valid state, second valid update, exact device topic filtering and both climate values/timestamps. Paho emitted disconnect diagnostics from one-shot publishers; all expected messages were observed by the dashboard. |
 | 2026-11-29 | Browser map | Firefox 147 WebDriver BiDi, one session with live MQTT updates | PASS (simulation) | Verified waiting without a marker, rendered OpenStreetMap tiles, both simulated climate values, marker move after the second location and label after malformed JSON. Screenshots in [dashboard evidence](dashboard/DEMO.md#4-verification-and-limitations). |
+| 2026-11-29 | Mosquitto confirmation | Local Mosquitto 2.0.18, dashboard venv with Paho 2.1.0, smoke test, Firefox and broker restart | PASS (simulation) | Final smoke test and Firefox checks passed, including rejection of nonstandard JSON constants. The one-shot disconnect diagnostics observed under Paho 2.2.0 were absent. Restart test verified disconnected status, preserved location and a new humidity message after reconnect. |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template
