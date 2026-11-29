@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Environment Station</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #edf3f0; color: #172c26; font: 1rem system-ui, sans-serif; }
+    main { max-width: 68rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+    h1 { margin: .25rem 0; font-size: clamp(2rem, 5vw, 3.25rem); }
+    h2 { margin: 0; font-size: 1.1rem; }
+    p { margin: .5rem 0; }
+    .metadata, small { color: #496057; overflow-wrap: anywhere; }
+    .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+    article, section { padding: 1rem; background: white; border: 1px solid #cddbd5; border-radius: .75rem; }
+    .value { display: block; font-size: 2rem; margin: .35rem 0; }
+    #map { height: clamp(16rem, 50vh, 32rem); background: #dde9e3; border-radius: .5rem; margin-top: .75rem; }
+    #map.waiting { display: grid; place-items: center; padding: 1rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="name">Environment Station</h1>
+      <p class="metadata" id="object"></p>
+      <p id="broker" role="status">Waiting for dashboard data</p>
+    </header>
+    <p class="metadata" id="source"></p>
+    <div class="readings">
+      <article>
+        <h2>Temperature</h2>
+        <strong class="value" id="temperature">—</strong>
+        <small id="temperature-time">Waiting for a reading</small>
+      </article>
+      <article>
+        <h2>Humidity</h2>
+        <strong class="value" id="humidity">—</strong>
+        <small id="humidity-time">Waiting for a reading</small>
+      </article>
+    </div>
+    <section>
+      <h2>Simulated GPS</h2>
+      <p id="location-status" role="status">Waiting for a location</p>
+      <div id="map" class="waiting">A marker will appear after the first valid location.</div>
+    </section>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const timestamp = (reading) => new Date(reading.received_at).toLocaleString();
+    let map;
+    let marker;
+
+    async function refresh() {
+      try {
+        const response = await fetch("/state");
+        if (!response.ok) throw new Error("State unavailable");
+        const state = await response.json();
+        byId("broker").textContent = state.broker_connected ? "Broker connected" : "Broker disconnected";
+        byId("object").textContent = state.object_id;
+        byId("source").textContent = state.climate_source;
+        for (const [field, unit] of [["temperature", "°C"], ["humidity", "%"]]) {
+          const reading = state[field];
+          byId(field).textContent = reading ? `${reading.value} ${unit}` : "—";
+          byId(`${field}-time`).textContent = reading ? `Last received ${timestamp(reading)}` : "Waiting for a reading";
+        }
+
+        const location = state.location;
+        if (!location) {
+          byId("location-status").textContent = state.location_status === "invalid"
+            ? "Invalid update. Waiting for a valid location." : "Waiting for a location";
+          return;
+        }
+        byId("name").textContent = location.name;
+        const coordinates = [location.latitude, location.longitude];
+        const label = state.location_status === "invalid" ? "Invalid update. Last valid location" : "Last received location";
+        byId("location-status").textContent = `${label} · ${coordinates.join(", ")} · ${timestamp(location)}`;
+        if (!window.L) {
+          byId("map").textContent = "Map library unavailable. Coordinates are shown above.";
+          return;
+        }
+        if (!map) {
+          byId("map").textContent = "";
+          byId("map").classList.remove("waiting");
+          map = L.map("map").setView(coordinates, 14);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          }).addTo(map);
+          marker = L.marker(coordinates).addTo(map).bindPopup(document.createElement("span"));
+        } else if (!marker.getLatLng().equals(coordinates, 0)) {
+          marker.setLatLng(coordinates);
+          map.panTo(coordinates);
+        }
+        marker.getPopup().getContent().textContent = location.name;
+      } catch (error) {
+        byId("broker").textContent = "Dashboard data unavailable";
+      } finally {
+        setTimeout(refresh, 1000);
+      }
+    }
+    window.addEventListener("DOMContentLoaded", refresh);
+  </script>
+</body>
+</html>

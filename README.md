@@ -79,7 +79,7 @@ SBC/<Device ID>/leds/green
 `temperature` carries degrees Celsius with one decimal (for example `36.6`)
 and `humidity` carries whole percent (for example `45`), both read from the
 DHT11 every two seconds. A value is published for the first valid reading and
-then whenever it moves at least 1.0 °C or 1 % from the last published one.
+then whenever it moves at least 0.1 °C or 1 % from the last published one.
 `leds/green` carries `1` or `0` and is published each time SW2 toggles the
 green LED.
 
