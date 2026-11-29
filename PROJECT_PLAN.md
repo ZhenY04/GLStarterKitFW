@@ -1,78 +1,54 @@
 # Smart City Environmental Monitoring Station
-## One-day MVP — GlobalLogic Embedded Challenge
+## Baseline-first MVP — GlobalLogic Embedded Challenge
 
-Status: proposed design, not implemented. Start here after reading AGENTS.md and CONTEXT.md. See DEVELOPMENT_GUIDE.md for the source map and bring-up, and PROGRESS.md for verified status.
+Updated 2026-11-29: this reduced scope replaces the earlier 7–8-hour plan. Target 3–4 hours of focused work, not a guarantee. Read AGENTS.md, CONTEXT.md, DEVELOPMENT_GUIDE.md and PROGRESS.md before starting.
 
-## Objective and scope
-A single STM32F407 Discovery + GL extension board acts as an environmental monitoring station. Reuse workshop firmware to acquire real temperature and humidity and send MQTT telemetry over Ethernet. Add a small embedded temperature warning state machine and a PC application that associates a simulated location with the board and shows it on an OpenStreetMap-based map. Demonstrate a coherent end-to-end prototype, not a production monitoring or safety system.
+## Goal
+Build a small, demonstrable end-to-end system using the workshop STM32F407 Discovery + GL extension board. Reuse the existing FreeRTOS firmware for DHT11 temperature/humidity acquisition and MQTT publishing over Ethernet. Develop a PC-side simulated GPS publisher and a simple MQTT-driven OpenStreetMap dashboard. The owner should understand, operate, test and explain the system and distinguish reused firmware from new AI-assisted code.
 
-The workshop example asks for a uniquely identified city object, simulated GPS, MQTT location publication, a moving map marker and handling of missing/invalid coordinates. Environmental monitoring is an example object. The warning state machine and dashboard design below are our chosen additions, not official mandatory requirements. The delivery target is 29 November 2026; final demonstration and kit return are 30 November.
+The workshop example requires a uniquely identified city object, simulated GPS, MQTT location publication, a map marker that moves when coordinates change, and explicit handling of missing/invalid location. An environmental monitoring station is a suggested object. Actual climate telemetry is our chosen integration. No firmware feature extension is required for the reduced MVP. Submission target: 29 November 2026; final demonstration and kit return: 30 November.
 
-## Architecture
+## P0 — required baseline, in this order
+1. Verify environment and inspect existing firmware. If the board already runs suitable workshop firmware, first test it without reflashing. Otherwise build the unchanged firmware, confirm target and flash. Validate real climate data, Ethernet and MQTT. Record actual evidence.
+2. Implement a small host application: simulated GPS publisher, MQTT subscriber, object identity and map dashboard. Use existing temperature/humidity topics unchanged. Implement location validation and marker updates. Host-only testing may proceed while hardware is blocked.
+3. Integrate real board telemetry with simulated location using one configured device ID and object ID. Display name, temperature, humidity, last-known values and location. Verify marker moves after a second valid MQTT location; invalid/missing input must not create a misleading marker.
+4. Capture evidence (screenshots, logs, short demo if possible), document exact run steps, actual test results and limitations, and prepare a concise English presentation, use case, sequence diagram and fork/branch submission. Reserve time for owner walkthrough and submission before any extension.
+
+P0 should remain a working standalone milestone. Do not change firmware application logic for P0 unless a narrowly scoped fix is necessary for baseline operation. No need to rewrite working drivers, RTOS, networking or MQTT.
+
+## Architecture (P0)
 ```mermaid
 flowchart TD
-    D[DHT11 climate sensor] --> F[Existing FreeRTOS firmware]
-    F --> A[New temperature warning logic]
-    F --> M[Existing MQTT client]
-    A --> M
-    M -->|Ethernet TCP MQTT| B[MQTT broker]
-    G[PC GPS simulator] -->|MQTT location JSON| B
-    B --> H[PC MQTT subscriber and state cache]
-    H --> V[Local web dashboard with Leaflet and OSM]
+    D[DHT11 climate sensor] --> F[Existing STM32 FreeRTOS firmware]
+    F -->|Ethernet TCP MQTT| B[MQTT broker]
+    G[New PC GPS simulator] -->|MQTT location JSON| B
+    B --> H[New PC subscriber and state cache]
+    H --> V[New local web dashboard: Leaflet and OSM]
 ```
-Existing firmware: DHT11, HAL, FreeRTOS, Ethernet, TCP/IP, MQTT, board UI, temperature/humidity publishing. New work: on-device warning state, simulated location publisher, host subscriber and map, tests and documentation. The location is explicitly simulated, never presented as hardware GPS. There is no remote-control requirement for the MVP.
+Reused: board support, DHT11, FreeRTOS, display, Ethernet, TCP/IP and MQTT client/publishers. New: object/location publisher, host MQTT integration, map/UI, validation and documentation. Physical bring-up and end-to-end testing are meaningful engineering work even if firmware is unchanged. Do not claim reused upstream features as new development.
 
-## Priority and gates
-### P0 — baseline and end-to-end visualization
-- Build unmodified firmware, then flash and check board UI, sensor values, Ethernet and MQTT before changing code. Record evidence and exact errors.
-- Use a single user-selected Device ID and a matching unique object ID. Map the sensor topics to that object, not other boards on the public broker.
-- Implement PC GPS simulator publishing identity/location JSON and a dashboard subscribing to the board's telemetry and that object's location.
-- Display name, location, temperature and humidity. A second valid coordinate must move the marker. Missing/invalid data must be explicit.
-- Include run instructions, test results, a use case and sequence diagram, and a presentation. Push changes on the development branch and prepare a PR in the fork for owner review.
-
-### P1 — primary original embedded contribution
-- Add temperature alert state on the MCU and publish it using existing MQTT client. Keep existing sensors and display working.
-- Initial state UNKNOWN until first valid temperature. First valid sample determines NORMAL or WARNING. Example thresholds: enter WARNING at >= 28.0 C, return to NORMAL at < 27.0 C, otherwise hold previous state. Use integer tenths of a degree (280, 270). These are demonstration thresholds, not safety limits; adjust if needed and document.
-- Publish initial valid state, state transitions, and periodically or on reconnect so a late subscriber can obtain it. A failed publish must not lose the latest pending state. Do not block the sensor callback or MQTT agent callback. Use existing task/queue patterns.
-- Dashboard displays the device-reported alert, not a silently substituted host calculation. Show UNKNOWN if no alert has been received. If fallback is host-derived, explicitly label it and report P1 as not implemented.
-- Add deterministic host-side tests for threshold boundaries, hysteresis and initial state (where practical), and run complete firmware build. Validate on hardware if available.
-
-### P2 — defer unless all above pass
-LED/display warning, bidirectional MQTT configuration, additional sensors, history graphs, Jira. No database, cloud deployment, TLS redesign, V2X, real GPS, or major refactor for this MVP.
-
-## Interface contract (proposed; verify actual code)
-Existing MQTT broker defaults to test.mosquitto.org:1883 (public, unencrypted, QoS 0, no retain).
+## MQTT interface
+Default existing broker: test.mosquitto.org:1883 (public, plain TCP, QoS 0, no retain). Use a reachable local broker if necessary.
 | Topic | Payload | Source |
 | --- | --- | --- |
 | SBC/<Device ID>/temperature | decimal Celsius, e.g. 23.0 | existing MCU |
 | SBC/<Device ID>/humidity | integer relative humidity %, e.g. 45 | existing MCU |
-| SBC/<Device ID>/environment/status | NORMAL or WARNING | new MCU |
-| smartcity/objects/<object-id>/location | JSON described below | PC simulator |
+| smartcity/objects/<object-id>/location | JSON below | new PC simulator |
 
-Device ID is the MCU's 96-bit UID formatted as 24 uppercase hexadecimal characters. Choose a unique object ID (e.g. env- followed by the selected device ID or a per-project random suffix), never subscribe indiscriminately to other devices for the demo. Existing topic/payload compatibility is mandatory. Host configuration must accept device ID, object ID, broker and port; do not commit actual personal locations, credentials, or device identifiers. Synthetic public coordinates are fine.
+Device ID is 24 uppercase hexadecimal characters derived from MCU UID. Configure the selected board ID and a unique object ID; do not mix telemetry from other boards. Configure broker/port as needed. Do not commit personal locations, credentials or actual board identifiers.
 
-Example location payload (illustrative):
 ```json
 {"id":"env-demo-unique","type":"environment_station","name":"Demo Environment Station","latitude":57.689,"longitude":11.974}
 ```
-Validate exact object ID, nonempty name/type and finite numeric latitude/longitude within [-90,90] and [-180,180]; reject booleans and malformed JSON. Do not replace a valid marker with (0,0) or a fabricated location. Show an error or clearly label retained last valid position on invalid updates; show waiting state before first valid message. Use simulated coordinates, not the user's location. Publish location periodically or allow manual resend because QoS 0/non-retained messages can be missed.
+Use synthetic coordinates and a unique object ID for the actual demo. Validate matching ID, nonempty name/type, finite numeric lat/lon in [-90,90] and [-180,180]; reject booleans and malformed JSON. Before valid location show waiting; on invalid update show error or clearly labelled last valid location, never invent (0,0). Allow repeated publication or manual resend, since MQTT messages are non-retained.
 
-Existing climate telemetry is change-triggered, not a heartbeat. Do not infer offline merely from stable readings. Show MQTT connection separately from board data availability; show last-received times and label data as last known. If implementing a periodic status/heartbeat, document its meaning, period, and stale behavior.
+Existing climate telemetry is change-triggered, not a heartbeat. Subscribe before resetting board to capture initial readings; show last-received values and timestamps, broker connection and data availability separately. Do not infer board offline solely from unchanged readings. Clearly label simulated GPS and any simulated climate input.
 
-## Implementation choices
-Prefer minimal changes. Inspect current source and follow AGENTS.md; do not blindly implement earlier suggested filenames. The two DHT11 listener slots are occupied by existing publisher and UI. Prefer computing alert in the existing TemperaturePublisher task (possibly extracting a small pure state-machine header for testing), reusing its queue; if adding a new task or listener, justify it and verify capacity/heap and startup. The existing reporting threshold is 1 C; test boundary behavior with this sampling/reporting behavior or choose an appropriate temperature reporting threshold for alert accuracy without excessive traffic. Never block in DHT11 or MQTT agent callbacks. The MQTT client publish method blocks awaiting its agent's completion and uses task notifications, so preserve queue-based notifications and check buffer/task constraints. Incoming MQTT is not implemented in the baseline application; do not add it just for a demo.
+## Implementation
+Suggested simple stack: Python 3, Paho MQTT, Flask, Leaflet/OpenStreetMap with attribution. A local Flask JSON endpoint and browser polling are enough; alternatively use a simpler equivalent if verified. Keep host files under dashboard/, use a Python virtual environment and small dependency list. A standalone GPS script or small CLI that publishes two test locations is sufficient. No databases, WebSocket servers, cloud deployment, accounts or elaborate frontend. Verify malformed input, two valid locations and telemetry mapping. Keep the dashboard usable even when board data are absent.
 
-Suggested host stack: Python 3, Paho MQTT, Flask, Leaflet + OpenStreetMap (with attribution). A small Flask endpoint providing latest data for browser polling is adequate; no WebSocket infrastructure required. Use thread-safe state, strict payload validation, dependency versions and clear run commands. GPS simulator may be a separate small script accepting lat/lon arguments. Keep host work isolated under dashboard/ (or another clearly documented folder). If time is tight, keep the UI simple.
-
-## Use case and sequence
-Actor: station operator viewing environmental conditions. Preconditions: board connected and running, broker reachable, dashboard subscribed, simulator supplies a location.
-1. DHT11 obtains valid temperature/humidity. Firmware publishes existing telemetry.
-2. MCU evaluates temperature state and publishes warning when appropriate.
-3. Simulator publishes synthetic object location; dashboard associates messages via configured IDs.
-4. Dashboard displays marker, telemetry, warning and last-received information.
-5. New valid coordinates move marker; invalid coordinates are rejected and indicated.
-Alternatives: missing messages show waiting/unknown, broker failures are visible, and simulated telemetry is clearly distinguished from real hardware.
-
+## Use case and sequence (P0)
+Actor: station operator. The board reports environmental readings; a PC simulator supplies the station location. The operator sees the station marker, temperature and humidity. Changing simulated coordinates moves the marker. Missing/invalid data is labelled and does not produce a fake reading.
 ```mermaid
 sequenceDiagram
     participant S as DHT11
@@ -80,40 +56,46 @@ sequenceDiagram
     participant B as MQTT broker
     participant G as GPS simulator
     participant D as Dashboard
-    D->>B: Subscribe to selected topics
-    G->>B: Publish simulated location
+    D->>B: Subscribe to configured topics
+    G->>B: Publish simulated object location
     B-->>D: Location JSON
-    S->>F: Valid climate reading
-    F->>B: Temperature and humidity on change
-    F->>F: Evaluate warning with hysteresis
-    F->>B: Initial/changed warning status
-    B-->>D: Telemetry and device status
-    D->>D: Update marker and values
-    G->>B: New valid coordinate
+    S->>F: Valid temperature/humidity
+    F->>B: Publish telemetry on first reading/change
+    B-->>D: Climate telemetry
+    D->>D: Display marker and last-known values
+    G->>B: Publish second valid location
     B-->>D: Location update
     D->>D: Move marker
 ```
 
 ## Acceptance and evidence
-| Check | Expected outcome | Evidence |
-| --- | --- | --- |
-| Baseline and final builds | Debug ELF/HEX/BIN/MAP generated | command and actual output |
-| Board bring-up | Existing display and sensors work | photo or recorded observation |
-| MQTT | Selected board's real temperature/humidity visible | subscriber output, screenshot |
-| Location | Correct marker; second valid location moves it | screenshots or video |
-| Invalid/missing location | No misleading marker; explicit error/wait | test cases |
-| Alert logic | UNKNOWN, NORMAL, WARNING, hysteresis and recovery match spec | deterministic tests and/or measured demo |
-| Integrated demo | Real telemetry + simulated GPS + on-device warning shown | video/screenshot and honest test report |
+| Check | Expected |
+| --- | --- |
+| Baseline | Existing firmware runs or unchanged firmware builds and flashes; record which path |
+| Real hardware | Selected board reports actual temperature/humidity over MQTT |
+| Location | Correct marker with name; second valid MQTT coordinate moves marker |
+| Missing/invalid data | Explicit waiting/error/last-valid state; no misleading marker |
+| Integration | Dashboard shows board readings and simulated GPS together |
+| Delivery | Reproducible instructions, actual test results, demo evidence and concise presentation |
 
-Record PASS/FAIL/NOT RUN separately for simulated and hardware tests. Never claim hardware success based on compiling or mock data. Avoid heating hardware with unsafe methods; use reasonable demo thresholds or a clearly identified synthetic test input for boundary tests.
+Record PASS/FAIL/NOT RUN separately for hardware and simulation. If hardware cannot be brought up, host-only MQTT simulation is a partial fallback, not a passed full MVP. Do not fabricate results, silently substitute mock data or claim a hardware test from a successful build.
+
+## P1 — optional, only after P0 verified and delivery ready
+Choose at most one small extension with owner approval and enough remaining time. Preferred: MCU temperature warning with hysteresis, because it demonstrates original embedded application development. Example NORMAL to WARNING at >= 28.0 C, return to NORMAL at < 27.0 C; initial UNKNOWN until first valid reading. Use integer tenths (280,270), demonstration thresholds only. Publish on SBC/<Device ID>/environment/status (NORMAL/WARNING), make latest state available after reconnect or periodically, preserve pending state on failure, and show device-reported status on dashboard. Test state transitions, compile and verify hardware if possible. Do not use a host-derived status as if it came from MCU.
+
+The DHT11 listener slots are occupied; prefer reusing TemperaturePublisher task and its queue, do not block sensor or MQTT agent callbacks. Check existing reporting threshold and its effect on boundary detection. See DEVELOPMENT_GUIDE.md for constraints. If this extension threatens the working P0 or delivery, skip or revert only the extension. Other possibilities (LED/display changes, remote control, motion sensors, history graphs, Jira) are deferred; do not implement without a new owner decision.
 
 ## Timebox and fallback
-Budget about 7–8 productive hours including setup and delivery; hardware/network bring-up is the largest uncertainty. First get a working baseline (roughly 1–2.5 h with environment setup), then implement/test firmware warning and host app (2–3 h), integrate/test (1–1.5 h), reserve at least 1–1.5 h for documentation, PR and presentation. Stop adding features by late afternoon and preserve working commits.
-If Ethernet fails, inspect J4 external power and network setup first. Try a reachable local broker if the public broker is unavailable. Serial-to-MQTT bridging is optional only if actual serial telemetry is verified. If the hardware cannot be brought up in time, demonstrate the host app using explicitly labelled simulated input; disclose the failed/not-run hardware checks. Do not sacrifice the submission window chasing optional work.
+Target roughly 3.5 hours, adjusted to actual start/deadline:
+- 60 min: environment, clone, baseline build if needed.
+- 45 min: board bring-up and MQTT verification.
+- 45 min: host simulator and map MVP (can begin sooner if bring-up blocked).
+- 30 min: integration, validation and evidence.
+- 30 min: docs, presentation outline, review and submission; protect additional owner understanding time if necessary.
+Stop unproductive environment debugging at the timebox, log errors and move to host-only work. Check J4 external power and correct network topology first for Ethernet; local broker is an option if reachable from both endpoints. No speculative serial bridge or major firmware refactor. Stop all optional work before final delivery window. A reliable small demo is preferred over feature count.
 
-## Final deliverables
-- Fork and development-branch PR (in the fork unless organizers explicitly require another target; no upstream merge).
-- Project concept, use case, sequence diagram and concise English presentation, including actual test results and limitations.
-- README extension or separate project README: exact build/flash/run commands, topic contract, demo steps and screenshots/video if available. Preserve upstream attribution and licenses.
-- Jira optional; skip if it delays core deliverables. The owner reviews and submits the actual form, verifies deadline/time and PR target with the organizers.
-- Record assistance transparently: AI-assisted design/coding/documentation; owner verifies, understands and approves final work. Do not represent unverified output as an independent working implementation.
+## Deliverables
+- Push meaningful commits to environmental-monitor in the user's fork; prepare PR for owner review if required, no upstream merge. Owner verifies submission form, deadline and PR target.
+- Minimal run instructions, topic contract, use case, sequence diagram, actual test evidence/limitations and concise English presentation.
+- Record AI assistance transparently; owner performs real verification and understands and approves final work.
+- Preserve upstream license notices and attribution; do not publish private event attachments.

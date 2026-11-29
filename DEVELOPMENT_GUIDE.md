@@ -2,7 +2,7 @@
 This is an original engineering summary for the environmental monitoring prototype, not a redistribution of event attachments. Follow AGENTS.md and CONTEXT.md. PROJECT_PLAN.md defines the scope; PROGRESS.md records evidence.
 
 ## Start in the Ubuntu guest
-Windows host with VirtualBox, Ubuntu 24.04.4 Desktop AMD64 selected; initial VM configuration 4 GiB RAM, 4 vCPU, 60 GiB virtual disk. Installation has been started but completion is unconfirmed. Use the host's actual account and local settings.
+Windows host with VirtualBox, Ubuntu 24.04.4 Desktop AMD64 selected; initial VM configuration 4 GiB RAM, 4 vCPU, 60 GiB virtual disk. Ubuntu installation reached its first-run desktop welcome screen (owner screenshot); environment tools and hardware are not yet verified. Use the host's actual account and local settings.
 
 Official environment references:
 - [Workshop firmware](https://github.com/SBCVika/GLStarterKitFW)
@@ -30,6 +30,8 @@ ls -lh build/debug/embedded_workshop.*
 For an existing clone: fetch origin and switch to environmental-monitor (track origin/environmental-monitor if no local branch). Do not reset or overwrite local changes. First configure requires Internet and pulls pinned dependencies. Keep build/ and dependencies untracked. Upstream AGENTS.md states there is no configured automated test suite.
 
 ## Board bring-up
+P0 is baseline-first: if the board already runs the appropriate firmware, verify its behavior before reflashing. Build the unchanged firmware when needed; make no application feature changes until P0 is working and delivery is ready.
+
 Hardware: STM32F407VGT6 Cortex-M4F, GL extension board, DHT11 climate sensor, WH1602W Display, ST-LINK/V2, KSZ8081 Ethernet PHY. LSM9DS1 motion sensor and other extension peripherals are possible but not needed here. Check actual connectors against schematic/photos; the event's Ethernet troubleshooting guidance identifies J4 as requiring external power for PHY initialization. Verify correct supplied power and polarity before plugging anything in; do not guess voltage or pinout. The board and extension are borrowed hardware; no destructive modifications.
 
 - Connect correct ST-LINK data cable, capture ST-LINK in VM and confirm with lsusb; ensure appropriate udev permissions.
@@ -56,7 +58,7 @@ Fork base commit: 6c598285cb57763566bb6f00131e3a968933fba9. Reinspect current lo
 | platform/stm32f407/src/ethernet.c | Board-specific PHY and RMII initialization |
 | .vscode/launch.json | OpenOCD/ST-LINK debug configurations and ELF path |
 
-The DHT11 listener callbacks run in the sensor task. Both temperature listener slots are already used (TemperaturePublisher and UI); do not simply register another. Existing MQTT publisher uses task notification for completion; never use the same notification for another event without redesign. Keep new state publication in a task that can block safely. Check whether reconnect notification or periodic publishing is simplest, avoiding blocked broker callbacks. The existing code uses QoS 0, clean sessions, no retain and ignores incoming publishes. Do not promise remote configuration without implementing receive path.
+Optional P1 reference only — do not implement a warning feature during P0. The DHT11 listener callbacks run in the sensor task. Both temperature listener slots are already used (TemperaturePublisher and UI); do not simply register another. Existing MQTT publisher uses task notification for completion; never use the same notification for another event without redesign. Keep new state publication in a task that can block safely. Check whether reconnect notification or periodic publishing is simplest, avoiding blocked broker callbacks. The existing code uses QoS 0, clean sessions, no retain and ignores incoming publishes. Do not promise remote configuration without implementing receive path.
 
 ## Additional public resources
 Primary: [firmware hardware docs directory](https://github.com/SBCVika/GLStarterKitFW/tree/main/docs) contains extension-board schematic, Discovery manual, STM32F407 datasheet/reference manual, DHT11, LSM9DS1 and KSZ8081 docs. File presence was confirmed; binary PDF content was not fully retrieved by the connector. Read the relevant page locally before changing electrical connections/pinouts.
@@ -64,7 +66,7 @@ Supplementary (older projects, not the build baseline): [GL-SK-BSP](https://gith
 
 ## Coding-agent workflow
 1. Read AGENTS.md, CONTEXT.md, PROJECT_PLAN.md, this guide and PROGRESS.md. Confirm current branch and clean status; inspect files before edits.
-2. Work in small verified stages: baseline, minimal warning logic, host app, integration, delivery. Record actual command output and failure status, commit meaningful milestones locally.
+2. Work in small verified stages: baseline, host simulator/map, integration, evidence and delivery. Only after P0 passes and delivery is ready, consider one owner-approved optional extension if time remains. Record actual command output and failure status, commit meaningful milestones locally. Respect the 3–4-hour target and timeboxes in PROJECT_PLAN.md; pivot to explicitly labelled host simulation if bring-up is blocked.
 3. Ask owner for physical connections, permission-sensitive commands, UI validation or decisions with material tradeoffs. Don't disable safeguards or make unrelated system changes.
 4. Update PROGRESS.md after each stage. Distinguish source inspection, build, host simulation and actual hardware tests. Never invent results or hide blockers.
 5. Preserve upstream README/AGENTS/CONTEXT; add project-specific docs and cross-links as needed. Before pushing, inspect git diff and ensure no secrets, real IDs, internal documents or generated files are included. Owner reviews PR and submission.
