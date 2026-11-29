@@ -13,7 +13,8 @@ Last updated: 2026-11-29. Full P0 acceptance remains pending hardware verificati
 - [x] Existing `environmental-monitor` checkout tracks the owner fork and all four submodules are initialized at their pinned revisions.
 - [x] Unchanged baseline firmware builds with the debug preset.
 - [x] ST-LINK USB passthrough verified in Ubuntu (`0483:374b`, ST-LINK/V2.1).
-- [ ] OpenOCD target access and hardware sensor readings verified. Flash only if required.
+- [x] OpenOCD SWD access and STM32 Device ID read verified.
+- [ ] Hardware sensor readings verified. Flash only if required.
 - [ ] Board Ethernet and broker connection verified.
 - [x] Host-only MQTT and dashboard HTTP state smoke test passed with simulated location and climate.
 - [x] Firefox verified the map, live marker movement and last-valid state with simulated input.
@@ -26,7 +27,7 @@ Optional after P0 and delivery readiness: [ ] one owner-approved embedded extens
 The firmware application source is unchanged. The host application, smoke test and draft delivery materials were developed with Codex assistance. Host-side climate input in the smoke test is simulated.
 
 ## Next action
-Resolve the Ubuntu access permissions for the enumerated ST-LINK and identify the target over SWD. Verify the physical power connector against the board revision and kit supply before applying external power. Test the existing firmware first. If it requires replacement, confirm the target with the owner before flashing the verified debug ELF. Start the subscriber before resetting the board and record actual climate and broker evidence. Keep P1 deferred until full P0 acceptance and owner approval.
+Verify the physical power connector against the board revision and kit supply before applying external power. Confirm the MQTT broker with the owner, then test the existing firmware. If it requires replacement, confirm the target with the owner before flashing the verified debug ELF. Start the subscriber before resetting the board and record actual climate and broker evidence. Keep P1 deferred until full P0 acceptance and owner approval.
 
 ## Evidence log
 | Date/time | Stage | Command/test | Result | Evidence / next action |
@@ -48,6 +49,8 @@ Resolve the Ubuntu access permissions for the enumerated ST-LINK and identify th
 | 2026-11-29 | Mosquitto confirmation | Local Mosquitto 2.0.18, dashboard venv with Paho 2.1.0, smoke test, Firefox and broker restart | PASS (simulation) | Final smoke test and Firefox checks passed, including rejection of nonstandard JSON constants. The one-shot disconnect diagnostics observed under Paho 2.2.0 were absent. Restart test verified disconnected status, preserved location and a new humidity message after reconnect. |
 | 2026-11-29 | USB passthrough and SWD | `lsusb`; OpenOCD `init; targets; shutdown` | PASS (USB), BLOCKED (SWD) | Ubuntu enumerated ST-LINK/V2.1 `0483:374b`. OpenOCD reported `LIBUSB_ERROR_ACCESS`; owner asked to grant a temporary ACL on the specific USB node. |
 | 2026-11-29 | Hardware connections | Owner report and schematic v1.1 review | PENDING | External power and Ethernet were disconnected. The schematic labels the DC 12 V connector J3 and the development guide refers to J4. Verify the actual board and supplied adapter before energizing the external input. |
+| 2026-11-29 | SWD access and identity | USB node ACL check; OpenOCD `init` and `read_memory` | PASS | Temporary ACL verified. OpenOCD detected a Cortex-M4 r0p1 and read three factory UID words. Confirmed the 24-character Device ID locally without putting it in the repository. No reset or flash was performed. |
+| 2026-11-29 | Real telemetry subscription | Prepare exact Device ID subscriptions | BLOCKED | Execution approval rejected sending a hardware Device ID in a topic to the default public broker. Owner asked to approve that specific destination or select a private broker. |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template
