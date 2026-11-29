@@ -22,14 +22,15 @@ Last updated: 2026-11-29. P0 hardware and host acceptance verified. Owner review
 - [x] Integrated hardware demo and evidence captured.
 - [x] English run instructions, MQTT contract, use case, sequence diagram and presentation outline in [dashboard/](dashboard/README.md).
 - [x] Final hardware evidence and submission materials prepared.
-- [ ] Owner walkthrough, fork push and final submission.
+- [x] Owner walkthrough completed. Humidity changed during the manual test; a fresh temperature publication was not reproduced during that step.
+- [ ] Fork push and final submission.
 
 Optional after P0 and delivery readiness: [ ] one owner-approved embedded extension (temperature warning preferred). It is not a P0 completion criterion.
 
 The firmware application source is unchanged. The host application, smoke test and draft delivery materials were developed with Codex assistance. Host-side climate input in the smoke test is simulated.
 
 ## Next action
-Walk the owner through the live dashboard and English demo notes. Confirm the fork delivery and any PR target with the owner before final submission. Keep P1 deferred pending owner approval.
+Preserve the verified P0 firmware and running dashboard. Confirm the fork delivery and any PR target with the owner before final submission. Keep P1 deferred pending owner approval.
 
 ## Evidence log
 | Date/time | Stage | Command/test | Result | Evidence / next action |
@@ -62,6 +63,7 @@ Walk the owner through the live dashboard and English demo notes. Confirm the fo
 | 2026-11-29 | Windows ICS and board Ethernet | Owner cable test, `Get-NetIPAddress`, `Find-NetRoute`, Display; guest ICMP and TCP echo | PASS (hardware) | Cable test identified interface 38 as board-facing. Wi-Fi ICS was moved to it. The owner confirmed `192.168.137.1/24` and a direct route on that interface, with `ETH on  MQTT on` on the Display. Ubuntu received 2/2 ping replies and the board echoed `hello\n` on TCP 5000. |
 | 2026-11-29 | DHT11 via MQTT | Exact-topic Mosquitto subscriber and dashboard `/state` | PASS (hardware) | At 18:01:43 UTC the board delivered `SBC/[Device ID]/temperature 22.9` and `SBC/[Device ID]/humidity 47`. Both showed in dashboard state as STM32 climate with reception timestamps. |
 | 2026-11-29 | Hardware dashboard integration | Firefox WebDriver BiDi, `dashboard/gps.py`, public MQTT broker | PASS (hardware climate, simulated GPS) | One browser session verified real climate shown with no initial marker, marker movement from (57.689, 11.974) to (57.704, 11.966), and preservation of the second position with a last-valid label after malformed JSON. [Screenshots](dashboard/DEMO.md#4-verification-and-limitations). |
+| 2026-11-29 | Owner acceptance walkthrough | Live dashboard, board buttons, sensor change, two valid GPS updates and malformed GPS update | PASS (display, controls, humidity update and GPS behavior); NOT OBSERVED (manual temperature update) | Owner confirmed the dashboard, board buttons, humidity updates, marker movement and invalid-location handling. The attempted manual temperature change did not produce a new reading the owner could observe. A subsequent dashboard check showed a cached STM32 temperature of 24.8 °C at 18:27:15 UTC; this reading was not attributed to the manual stimulus. Valid GPS was restored and the dashboard remained connected. |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template
