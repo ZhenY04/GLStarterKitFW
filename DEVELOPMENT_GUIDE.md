@@ -53,7 +53,7 @@ Fork base commit: 6c598285cb57763566bb6f00131e3a968933fba9. Reinspect current lo
 | src/temperature_publisher.cpp, include/temperature_publisher.hpp | ITemperatureListener, length-one overwrite queue, dedicated publishing task, retry 1 s on failure; signed int16 in tenths C |
 | src/humidity_publisher.cpp | Analogous humidity queue/task, uint8 whole percent |
 | platform/stm32f407/include/stm32f407/dht11.hpp and src/dht11.cpp under same platform | DHT11 on PD11, 2 s sample period, checksum, first valid + threshold-triggered listener reporting; two listeners per reading, both occupied |
-| include/settings.hpp | Static network, broker, 10 tenths C / 1% publishing thresholds; UI thresholds separate |
+| include/settings.hpp | Static network, broker, 0.1 °C / 1 percentage point publishing thresholds; UI thresholds separate |
 | include/mqtt_client.hpp, src/mqtt_client.cpp | Blocking publish in caller task, task notification for completion, internal coreMQTT agent, reconnect backoff, 256-byte network buffer; broker listener callbacks run in agent task |
 | CMakeLists.txt / CMakePresets.json | Explicit source list, C++17, debug Ninja preset; register added .cpp if necessary |
 | platform/stm32f407/src/ethernet.c | Board-specific PHY and RMII initialization |

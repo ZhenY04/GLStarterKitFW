@@ -29,7 +29,7 @@ dashboard/.venv/bin/python -m pip install -r dashboard/requirements.txt
    dashboard/.venv/bin/python dashboard/gps.py --object-id env-demo-unique 57.704 11.966
    ```
 
-The dashboard shows the last reception time for each value. The board publishes climate readings on the first valid reading and subsequent changes that meet its thresholds. A quiet topic can represent steady conditions. The dashboard's broker indicator represents its own MQTT session. Climate readings and locations are cached in memory and publications are non-retained. Resend the GPS reading after restarting the dashboard. Internet access is required for Leaflet and OpenStreetMap tiles. Use synthetic locations and keep the public broker free of sensitive data.
+The dashboard shows the last reception time for each value. The board publishes the first valid climate readings and subsequent changes of at least 0.1 °C or 1 percentage point relative humidity from the last reported value. The sensor must report a change before the firmware can publish it. A quiet topic can represent steady conditions. The dashboard's broker indicator represents its own MQTT session. Climate readings and locations are cached in memory and publications are non-retained. Resend the GPS reading after restarting the dashboard. Internet access is required for Leaflet and OpenStreetMap tiles. Use synthetic locations and keep the public broker free of sensitive data.
 
 ### Host-only smoke test
 
