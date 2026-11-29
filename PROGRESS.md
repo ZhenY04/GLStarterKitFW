@@ -27,7 +27,7 @@ Optional after P0 and delivery readiness: [ ] one owner-approved embedded extens
 The firmware application source is unchanged. The host application, smoke test and draft delivery materials were developed with Codex assistance. Host-side climate input in the smoke test is simulated.
 
 ## Next action
-Verify the physical power connector against the board revision and kit supply before applying external power. Confirm the MQTT broker with the owner, then test the existing firmware. If it requires replacement, confirm the target with the owner before flashing the verified debug ELF. Start the subscriber before resetting the board and record actual climate and broker evidence. Keep P1 deferred until full P0 acceptance and owner approval.
+With both exact climate topics subscribed, wait for the owner to connect the matching J4 supply. Test the existing firmware by checking the Ethernet link, Display and initial climate readings. If a reset is needed, leave the subscriber running to capture the first publications. If the firmware requires replacement, confirm the target with the owner before flashing the verified debug ELF. Keep P1 deferred until full P0 acceptance and owner approval.
 
 ## Evidence log
 | Date/time | Stage | Command/test | Result | Evidence / next action |
@@ -51,6 +51,8 @@ Verify the physical power connector against the board revision and kit supply be
 | 2026-11-29 | Hardware connections | Owner report and schematic v1.1 review | PENDING | External power and Ethernet were disconnected. The schematic labels the DC 12 V connector J3 and the development guide refers to J4. Verify the actual board and supplied adapter before energizing the external input. |
 | 2026-11-29 | SWD access and identity | USB node ACL check; OpenOCD `init` and `read_memory` | PASS | Temporary ACL verified. OpenOCD detected a Cortex-M4 r0p1 and read three factory UID words. Confirmed the 24-character Device ID locally without putting it in the repository. No reset or flash was performed. |
 | 2026-11-29 | Real telemetry subscription | Prepare exact Device ID subscriptions | BLOCKED | Execution approval rejected sending a hardware Device ID in a topic to the default public broker. Owner asked to approve that specific destination or select a private broker. |
+| 2026-11-29 | Board network setup | Owner connected board Ethernet to Windows ICS | READY (owner report) | Windows Wi-Fi provides Internet; board-facing Ethernet is `192.168.137.1/24`. Owner confirmed the physical 12 V input is marked J4. |
+| 2026-11-29 | Real telemetry subscription | Mosquitto subscriber on the owner-approved public broker | PASS (subscription only) | MQTT CONNACK and SUBACK received for both exact board climate topics. Dashboard connected and waiting for real readings. Owner notified to connect the matching J4 supply. |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template
