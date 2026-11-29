@@ -31,6 +31,36 @@ dashboard/.venv/bin/python -m pip install -r dashboard/requirements.txt
 
 The dashboard shows the last reception time for each value. The board publishes the first valid climate readings and subsequent changes of at least 0.1 °C or 1 percentage point relative humidity from the last reported value. The sensor must report a change before the firmware can publish it. A quiet topic can represent steady conditions. The dashboard's broker indicator represents its own MQTT session. Climate readings and locations are cached in memory and publications are non-retained. Resend the GPS reading after restarting the dashboard. Internet access is required for Leaflet and OpenStreetMap tiles. Use synthetic locations and keep the public broker free of sensitive data.
 
+### Resume the demo after an Ubuntu restart
+
+1. Keep the verified firmware on the board. Connect its matching J4 power supply and Ethernet cable. On the Windows host, verify Wi-Fi Internet Connection Sharing targets the physical adapter connected to the board and gives it `192.168.137.1/24`. The board's Network Screen should show `192.168.137.42` and `ETH on  MQTT on` once connected.
+2. In an Ubuntu terminal, open the existing checkout and start the dashboard. On the demo VM, the two files under `~/.config/gl-environment-monitor/` are private local copies that survive a normal reboot. On a different machine, supply the board's actual Device ID and a unique demo object ID as in the previous section.
+
+   ```sh
+   cd ~/development/GLStarterKitFW
+   dashboard/.venv/bin/python -c 'import flask, paho.mqtt.client'
+   DEVICE_ID=$(cat "$HOME/.config/gl-environment-monitor/device-id")
+   OBJECT_ID=$(cat "$HOME/.config/gl-environment-monitor/object-id")
+   dashboard/.venv/bin/python dashboard/app.py \
+     --broker test.mosquitto.org --port 1883 \
+     --device-id "$DEVICE_ID" --object-id "$OBJECT_ID"
+   ```
+
+   If the venv import fails, install Ubuntu's `python3-venv` package if needed, then repeat [Setup](#setup). Keep the configuration files outside Git.
+3. Leave that terminal open. Open http://127.0.0.1:8000 in Ubuntu and wait for **Broker connected**. Press the board's **Reset** button once so the dashboard can receive fresh temperature and humidity. Check both timestamps and compare with the board's Temperature and Humidity Screens using **SW1**. **SW3** returns to the previous Screen.
+4. In a second Ubuntu terminal, send one command at a time and observe the results in the browser. The first two commands place and move the marker. The third sends malformed JSON. The page should label and retain the last valid marker. The last command restores the valid state.
+
+   ```sh
+   cd ~/development/GLStarterKitFW
+   OBJECT_ID=$(cat "$HOME/.config/gl-environment-monitor/object-id")
+   dashboard/.venv/bin/python dashboard/gps.py --object-id "$OBJECT_ID" 57.689 11.974
+   dashboard/.venv/bin/python dashboard/gps.py --object-id "$OBJECT_ID" 57.704 11.966
+   dashboard/.venv/bin/python -c 'import sys; from paho.mqtt.publish import single; single(f"smartcity/objects/{sys.argv[1]}/location", "{", hostname="test.mosquitto.org", port=1883)' "$OBJECT_ID"
+   dashboard/.venv/bin/python dashboard/gps.py --object-id "$OBJECT_ID" 57.704 11.966
+   ```
+
+The live demo uses the workspace Python venv, the already-flashed board, and Internet access to the workshop broker and map assets. Arm GNU Toolchain, CMake, Ninja, OpenOCD, Mosquitto and GitHub CLI were temporarily unpacked under `/tmp` and may disappear after reboot. They are only needed for tasks such as rebuilding firmware, debugging, running the local-broker smoke test or updating GitHub. Use system or persistent user-space installs for those tasks. If the old build cache points to missing temporary tools, rerun `cmake --fresh --preset debug` with the replacement toolchain before building. If debugging is needed, reattach ST-LINK to Ubuntu in VirtualBox and recheck the USB device permissions. A temporary device ACL applies only to the device node on which it was set.
+
 ### Host-only smoke test
 
 Use a fresh dashboard and a loopback broker in separate terminals. The default Mosquitto configuration with no config file listens locally when started this way.
