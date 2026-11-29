@@ -14,7 +14,8 @@ Last updated: 2026-11-29. Full P0 acceptance remains pending hardware verificati
 - [x] Unchanged baseline firmware builds with the debug preset.
 - [x] ST-LINK USB passthrough verified in Ubuntu (`0483:374b`, ST-LINK/V2.1).
 - [x] OpenOCD SWD access and STM32 Device ID read verified.
-- [ ] Hardware sensor readings verified. Flash only if required.
+- [x] Previous Flash backed up locally and unchanged workshop baseline flashed and verified.
+- [ ] Hardware sensor readings verified.
 - [ ] Board Ethernet and broker connection verified.
 - [x] Host-only MQTT and dashboard HTTP state smoke test passed with simulated location and climate.
 - [x] Firefox verified the map, live marker movement and last-valid state with simulated input.
@@ -54,6 +55,9 @@ With both exact climate topics subscribed, wait for the owner to connect the mat
 | 2026-11-29 | Board network setup | Owner connected board Ethernet to Windows ICS | READY (owner report) | Windows Wi-Fi provides Internet; board-facing Ethernet is `192.168.137.1/24`. Owner confirmed the physical 12 V input is marked J4. |
 | 2026-11-29 | Real telemetry subscription | Mosquitto subscriber on the owner-approved public broker | PASS (subscription only) | MQTT CONNACK and SUBACK received for both exact board climate topics. Dashboard connected and waiting for real readings. Owner notified to connect the matching J4 supply. |
 | 2026-11-29 | Existing firmware after J4 power | Owner observation, OpenOCD reset/run, SWD snapshot, VM TCP probe and MQTT subscription | PENDING | Owner reported Display backlight with no characters and no steady Ethernet LED before reset. On-board MCU resumed in Thread mode with clear CFSR/HFSR and enabled Ethernet MAC clocks. The installed reset vector differs from the baseline ELF's reset vector. VM TCP port 5000 timed out over VirtualBox NAT and neither board climate topic delivered a reading. Check the Windows Ethernet link and subnet directly next. |
+| 2026-11-29 | Existing application and Windows route | Owner Display report and Windows `Get-NetAdapter`, `ping`, `Test-NetConnection` | BLOCKED | Display showed a music-player application after reset. Windows reported Ethernet links at 100 Mbps and 1 Gbps, but the test to `192.168.137.42:5000` selected WLAN with source `192.168.1.52` and timed out. Identify the board-facing adapter and fix the ICS route separately. Owner asked to approve a local backup followed by baseline flashing. |
+| 2026-11-29 | Baseline flash | OpenOCD Flash readback, `program ... verify reset exit`, and PC-to-ELF mapping | PASS | With owner authorization, backed up the full 1,048,576-byte prior image locally. ELF checksum matched. OpenOCD reported `Verified OK` and reset. A runtime PC mapped to FreeRTOS `prvIdleTask` with clear fault registers. |
+| 2026-11-29 | Baseline network state | SWD UI snapshot and Windows IPv4/route report | PASS (Ethernet link), BLOCKED (broker) | Baseline UI link flag was true and its broker flag false. Windows assigned `192.168.137.1/24` to interface 46, but routed `192.168.137.42` through the WLAN default route. Confirm the physical board-facing adapter and recheck ICS. Dashboard still had no climate samples. |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template
