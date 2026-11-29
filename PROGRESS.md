@@ -1,5 +1,5 @@
 # Project progress and verification log
-Last updated: 2026-11-29. Full P0 acceptance remains pending hardware verification.
+Last updated: 2026-11-29. P0 hardware and host acceptance verified. Owner review and submission pending.
 
 ## Current status
 - [x] Workshop requirements and public repositories reviewed in planning conversation.
@@ -15,20 +15,21 @@ Last updated: 2026-11-29. Full P0 acceptance remains pending hardware verificati
 - [x] ST-LINK USB passthrough verified in Ubuntu (`0483:374b`, ST-LINK/V2.1).
 - [x] OpenOCD SWD access and STM32 Device ID read verified.
 - [x] Previous Flash backed up locally and unchanged workshop baseline flashed and verified.
-- [ ] Hardware sensor readings verified.
-- [ ] Board Ethernet and broker connection verified.
+- [x] Real DHT11 temperature and humidity received over MQTT.
+- [x] Board Ethernet and broker connection verified.
 - [x] Host-only MQTT and dashboard HTTP state smoke test passed with simulated location and climate.
 - [x] Firefox verified the map, live marker movement and last-valid state with simulated input.
-- [ ] Integrated hardware demo and evidence captured.
+- [x] Integrated hardware demo and evidence captured.
 - [x] English run instructions, MQTT contract, use case, sequence diagram and presentation outline in [dashboard/](dashboard/README.md).
-- [ ] Final evidence, fork push, owner review and submission.
+- [x] Final hardware evidence and submission materials prepared.
+- [ ] Owner walkthrough, fork push and final submission.
 
 Optional after P0 and delivery readiness: [ ] one owner-approved embedded extension (temperature warning preferred). It is not a P0 completion criterion.
 
 The firmware application source is unchanged. The host application, smoke test and draft delivery materials were developed with Codex assistance. Host-side climate input in the smoke test is simulated.
 
 ## Next action
-With both exact climate topics subscribed, wait for the owner to connect the matching J4 supply. Test the existing firmware by checking the Ethernet link, Display and initial climate readings. If a reset is needed, leave the subscriber running to capture the first publications. If the firmware requires replacement, confirm the target with the owner before flashing the verified debug ELF. Keep P1 deferred until full P0 acceptance and owner approval.
+Walk the owner through the live dashboard and English demo notes. Confirm the fork delivery and any PR target with the owner before final submission. Keep P1 deferred pending owner approval.
 
 ## Evidence log
 | Date/time | Stage | Command/test | Result | Evidence / next action |
@@ -58,6 +59,9 @@ With both exact climate topics subscribed, wait for the owner to connect the mat
 | 2026-11-29 | Existing application and Windows route | Owner Display report and Windows `Get-NetAdapter`, `ping`, `Test-NetConnection` | BLOCKED | Display showed a music-player application after reset. Windows reported Ethernet links at 100 Mbps and 1 Gbps, but the test to `192.168.137.42:5000` selected WLAN with source `192.168.1.52` and timed out. Identify the board-facing adapter and fix the ICS route separately. Owner asked to approve a local backup followed by baseline flashing. |
 | 2026-11-29 | Baseline flash | OpenOCD Flash readback, `program ... verify reset exit`, and PC-to-ELF mapping | PASS | With owner authorization, backed up the full 1,048,576-byte prior image locally. ELF checksum matched. OpenOCD reported `Verified OK` and reset. A runtime PC mapped to FreeRTOS `prvIdleTask` with clear fault registers. |
 | 2026-11-29 | Baseline network state | SWD UI snapshot and Windows IPv4/route report | PASS (Ethernet link), BLOCKED (broker) | Baseline UI link flag was true and its broker flag false. Windows assigned `192.168.137.1/24` to interface 46, but routed `192.168.137.42` through the WLAN default route. Confirm the physical board-facing adapter and recheck ICS. Dashboard still had no climate samples. |
+| 2026-11-29 | Windows ICS and board Ethernet | Owner cable test, `Get-NetIPAddress`, `Find-NetRoute`, Display; guest ICMP and TCP echo | PASS (hardware) | Cable test identified interface 38 as board-facing. Wi-Fi ICS was moved to it. The owner confirmed `192.168.137.1/24` and a direct route on that interface, with `ETH on  MQTT on` on the Display. Ubuntu received 2/2 ping replies and the board echoed `hello\n` on TCP 5000. |
+| 2026-11-29 | DHT11 via MQTT | Exact-topic Mosquitto subscriber and dashboard `/state` | PASS (hardware) | At 18:01:43 UTC the board delivered `SBC/[Device ID]/temperature 22.9` and `SBC/[Device ID]/humidity 47`. Both showed in dashboard state as STM32 climate with reception timestamps. |
+| 2026-11-29 | Hardware dashboard integration | Firefox WebDriver BiDi, `dashboard/gps.py`, public MQTT broker | PASS (hardware climate, simulated GPS) | One browser session verified real climate shown with no initial marker, marker movement from (57.689, 11.974) to (57.704, 11.966), and preservation of the second position with a last-valid label after malformed JSON. [Screenshots](dashboard/DEMO.md#4-verification-and-limitations). |
 | — | End-to-end board and map demo | — | NOT RUN | Real DHT11 data and hardware integration pending |
 
 ## Session handoff template

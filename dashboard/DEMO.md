@@ -37,3 +37,7 @@ sequenceDiagram
 Use the actual PASS, FAIL and NOT RUN results in [PROGRESS.md](../PROGRESS.md). Host-only results cover MQTT transport and dashboard behavior with synthetic input. A hardware demo requires a connected board, Ethernet and a reachable broker. The web map requires Internet access. See [run instructions](README.md) for the commands used in the walkthrough.
 
 Firefox host-only evidence: [Waiting](evidence/waiting.png) · [First position](evidence/first.png) · [Second position](evidence/second.png) · [Invalid update, last valid position](evidence/invalid.png). Both climate readings and GPS positions in these captures are synthetic.
+
+Firefox hardware evidence: [Real climate, waiting for GPS](evidence/hardware-waiting.png) · [First position](evidence/hardware-first.png) · [Second position](evidence/hardware-second.png) · [Invalid update, last valid position](evidence/hardware-invalid.png). The STM32 supplied the climate readings. The GPS coordinates were simulated.
+
+The verified demo used the unchanged workshop firmware, a cable from the board to the Windows host, Wi-Fi Internet Connection Sharing to the board-facing Ethernet adapter, and the public workshop MQTT broker. The board displayed `ETH on  MQTT on` and reported 22.9 °C and 47% relative humidity. The dashboard showed both values with their reception timestamps while the marker moved.
